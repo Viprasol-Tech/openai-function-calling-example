@@ -54,6 +54,22 @@ def test_schema_container_types() -> None:
     assert props["meta"]["type"] == "object"
 
 
+def test_schema_array_declares_items() -> None:
+    def fn(
+        prices: list[float],
+        grid: list[list[int]],
+        raw: list,  # type: ignore[type-arg]
+        tags: list[str] | None = None,
+    ) -> None:
+        """Arrays."""
+
+    props = function_to_schema(fn)["function"]["parameters"]["properties"]
+    assert props["prices"] == {"type": "array", "items": {"type": "number"}}
+    assert props["grid"]["items"] == {"type": "array", "items": {"type": "integer"}}
+    assert props["raw"] == {"type": "array", "items": {}}
+    assert props["tags"] == {"type": "array", "items": {"type": "string"}}
+
+
 def test_schema_name_and_description_override() -> None:
     schema = function_to_schema(sample, name="forecast", description="Custom.")
     assert schema["function"]["name"] == "forecast"

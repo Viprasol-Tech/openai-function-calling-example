@@ -89,6 +89,26 @@ def _json_type_for(annotation: Any) -> str:
     return "string"
 
 
+def _property_schema(annotation: Any) -> dict[str, Any]:
+    """Build the JSON Schema for one parameter.
+
+    OpenAI rejects array schemas without ``items``, so arrays always declare
+    it: the element type for ``list[X]``, or ``{}`` (any value) for a bare
+    ``list`` or ``list[Any]``.
+
+    Args:
+        annotation: A type annotation (possibly ``Optional``/``X | None``).
+
+    Returns:
+        A schema such as ``{"type": "array", "items": {"type": "string"}}``.
+    """
+    schema: dict[str, Any] = {"type": _json_type_for(annotation)}
+    if schema["type"] == "array":
+        args = typing.get_args(_unwrap_optional(annotation))
+        schema["items"] = _property_schema(args[0]) if args and args[0] is not Any else {}
+    return schema
+
+
 def issubclass_safe(candidate: Any, parent: type) -> bool:
     """Return ``issubclass(candidate, parent)`` without raising on non-types.
 
@@ -174,7 +194,7 @@ def function_to_schema(
         if param.kind in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD):
             continue
         annotation = hints.get(param_name, param.annotation)
-        properties[param_name] = {"type": _json_type_for(annotation)}
+        properties[param_name] = _property_schema(annotation)
         if param.default is inspect.Parameter.empty:
             required.append(param_name)
 
